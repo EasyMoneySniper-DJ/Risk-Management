@@ -1,8 +1,8 @@
 """
 Assignment 1 example: cointegration and pairs-trading backtest.
 
-This file is intentionally editable. Replace EXAMPLE_PAIRS and the candidate
-lists with your team's final ticker choices from Assignment1_Tickers.docx.
+This file is intentionally editable. Update CONFIG with your team's final
+ticker choices from Assignment1_Tickers.docx.
 
 Dependencies:
     pip install yfinance seaborn statsmodels matplotlib pandas numpy
@@ -25,55 +25,58 @@ from statsmodels.tsa.stattools import coint
 # 1. Configuration: edit this section first
 # ---------------------------------------------------------------------------
 
-START_DATE = "2021-01-01"
-END_DATE = "2026-05-01"
-DATA_INTERVAL = "1d"  # Yahoo Finance data interval. Assignment baseline is daily: "1d".
-TRADING_FREQUENCY = "daily"  # Options: "daily", "weekly", "monthly".
-
-# Pair 1 should be selected from the stock ticker pool.
-# Pair 2 should be selected from the ETF or currency ticker pool.
-# These are only examples. You should test and justify your own final pairs.
-EXAMPLE_PAIRS = {
-    "stock_pair": ("KO", "PEP"),
-    "etf_pair": ("GLD", "IAU"),
-}
-
-# Optional screening universes. Keep these small while you are learning the
-# code, then expand them using the ticker pools in the Word document.
-STOCK_CANDIDATES = [
-    "AAPL", "MSFT", "GOOG", "AMZN", "KO", "PEP", "WMT", "TGT", "XOM", "CVX",
-]
-
-ETF_CANDIDATES = [
-    "SPY", "VOO", "IVV", "QQQ", "XLK", "VGT", "XLE", "IYE", "GLD", "IAU",
-]
-
-P_VALUE_THRESHOLD = 0.10
-ROLLING_WINDOW = 60
-
-# Stock-pair strategy parameters.
-STOCK_ENTRY_Z = 1.5
-STOCK_EXIT_Z = 0.75
-STOCK_SHORT_MA_WINDOW = 5
-STOCK_LONG_MA_WINDOW = 20
-
-# ETF-pair strategy parameters. ETFs such as GLD/IAU can have tighter ratios,
-# so the example threshold is less strict than the stock-pair threshold.
-ETF_ENTRY_Z = 1.0
-ETF_EXIT_Z = 0.5
-ETF_SHORT_MA_WINDOW = 3
-ETF_LONG_MA_WINDOW = 15
-
-MARKET_BENCHMARK = "SPY"
-
-# Used to annualize Sharpe ratio. Add another interval here if you experiment
-# with a different Yahoo Finance interval.
-PERIODS_PER_YEAR = {
-    "1d": 252,
-    "5d": 52,
-    "1wk": 52,
-    "1mo": 12,
-    "3mo": 4,
+CONFIG = {
+    "start_date": "2021-01-01",
+    "end_date": "2026-05-01",
+    # Yahoo Finance data interval. Assignment baseline is daily: "1d".
+    "data_interval": "1d",
+    # Options: "daily", "weekly", "monthly".
+    "trading_frequency": "daily",
+    # Pair 1 should be selected from the stock ticker pool.
+    # Pair 2 should be selected from the ETF or currency ticker pool.
+    # These are only examples. You should test and justify your own final pairs.
+    "example_pairs": {
+        "stock_pair": ("KO", "PEP"),
+        "etf_pair": ("GLD", "IAU"),
+    },
+    # Optional screening universes. Keep these small while you are learning the
+    # code, then expand them using the ticker pools in the Word document.
+    "candidates": {
+        "stock": [
+            "AAPL", "MSFT", "GOOG", "AMZN", "KO", "PEP", "WMT", "TGT", "XOM", "CVX",
+        ],
+        "etf": [
+            "SPY", "VOO", "IVV", "QQQ", "XLK", "VGT", "XLE", "IYE", "GLD", "IAU",
+        ],
+    },
+    "p_value_threshold": 0.10,
+    "rolling_window": 60,
+    "strategy": {
+        "stock": {
+            "entry_z": 1.5,
+            "exit_z": 0.75,
+            "short_ma_window": 5,
+            "long_ma_window": 20,
+        },
+        # ETFs such as GLD/IAU can have tighter ratios, so the example
+        # threshold is less strict than the stock-pair threshold.
+        "etf": {
+            "entry_z": 1.0,
+            "exit_z": 0.5,
+            "short_ma_window": 3,
+            "long_ma_window": 15,
+        },
+    },
+    "market_benchmark": "SPY",
+    # Used to annualize Sharpe ratio. Add another interval here if you
+    # experiment with a different Yahoo Finance interval.
+    "periods_per_year": {
+        "1d": 252,
+        "5d": 52,
+        "1wk": 52,
+        "1mo": 12,
+        "3mo": 4,
+    },
 }
 
 
@@ -111,7 +114,7 @@ def download_prices(
     symbols: list[str],
     start_date: str,
     end_date: str,
-    interval: str = DATA_INTERVAL,
+    interval: str = CONFIG["data_interval"],
 ) -> pd.DataFrame:
     """Download daily adjusted close prices from Yahoo Finance."""
     raw = yf.download(
@@ -155,7 +158,7 @@ def plot_correlation_heatmap(prices: pd.DataFrame, title: str) -> None:
 
 def find_candidate_pairs(
     prices: pd.DataFrame,
-    pvalue_threshold: float = P_VALUE_THRESHOLD,
+    pvalue_threshold: float = CONFIG["p_value_threshold"],
 ) -> pd.DataFrame:
     """
     Screen all pairs by return correlation and Engle-Granger cointegration.
@@ -217,7 +220,7 @@ def estimate_spread(prices: pd.DataFrame, y_ticker: str, x_ticker: str) -> tuple
     return spread, hedge_ratio, intercept
 
 
-def rolling_zscore(series: pd.Series, window: int = ROLLING_WINDOW) -> pd.Series:
+def rolling_zscore(series: pd.Series, window: int = CONFIG["rolling_window"]) -> pd.Series:
     """Normalize spread by rolling mean and rolling standard deviation."""
     rolling_mean = series.rolling(window).mean()
     rolling_std = series.rolling(window).std()
@@ -282,7 +285,10 @@ def plot_ratio_strategy(
 # 5. Trading strategy and backtest
 # ---------------------------------------------------------------------------
 
-def get_trading_dates(index: pd.Index, trading_frequency: str = TRADING_FREQUENCY) -> pd.Index:
+def get_trading_dates(
+    index: pd.Index,
+    trading_frequency: str = CONFIG["trading_frequency"],
+) -> pd.Index:
     """
     Select dates when the strategy is allowed to enter or exit trades.
 
@@ -300,7 +306,7 @@ def get_trading_dates(index: pd.Index, trading_frequency: str = TRADING_FREQUENC
     elif trading_frequency == "monthly":
         periods = index.to_period("M")
     else:
-        raise ValueError('TRADING_FREQUENCY must be "daily", "weekly", or "monthly".')
+        raise ValueError('CONFIG["trading_frequency"] must be "daily", "weekly", or "monthly".')
 
     is_last_observation_in_period = periods != periods.shift(-1)
     return index[is_last_observation_in_period]
@@ -310,12 +316,12 @@ def generate_positions(
     zscore: pd.Series,
     entry_z: float,
     exit_z: float,
-    trading_frequency: str = TRADING_FREQUENCY,
+    trading_frequency: str = CONFIG["trading_frequency"],
 ) -> pd.Series:
     """
     Operational strategy rules:
 
-    Signals are checked only on dates allowed by TRADING_FREQUENCY.
+    Signals are checked only on dates allowed by CONFIG["trading_frequency"].
 
     - If ratio z-score < -entry_z: long the ratio.
       That means long y_ticker and short ratio units of x_ticker.
@@ -371,7 +377,7 @@ def backtest_pair(
         zscore,
         entry_z=entry_z,
         exit_z=exit_z,
-        trading_frequency=TRADING_FREQUENCY,
+        trading_frequency=CONFIG["trading_frequency"],
     )
 
     hedge_units = ratio_signals["ratio"].shift(1)
@@ -385,7 +391,7 @@ def backtest_pair(
     drawdown = equity_curve / equity_curve.cummax() - 1.0
     total_return = equity_curve.iloc[-1] - 1.0
 
-    periods_per_year = PERIODS_PER_YEAR.get(DATA_INTERVAL, 252)
+    periods_per_year = CONFIG["periods_per_year"].get(CONFIG["data_interval"], 252)
 
     if strategy_return.std() == 0 or np.isnan(strategy_return.std()):
         annualized_sharpe = np.nan
@@ -463,19 +469,9 @@ def plot_backtest(backtest: pd.DataFrame, pair_label: str) -> None:
 def get_strategy_config(name: str) -> dict:
     """Return separate strategy parameters for stock and ETF/currency pairs."""
     if "etf" in name.lower() or "currency" in name.lower() or "forex" in name.lower():
-        return {
-            "entry_z": ETF_ENTRY_Z,
-            "exit_z": ETF_EXIT_Z,
-            "short_ma_window": ETF_SHORT_MA_WINDOW,
-            "long_ma_window": ETF_LONG_MA_WINDOW,
-        }
+        return CONFIG["strategy"]["etf"].copy()
 
-    return {
-        "entry_z": STOCK_ENTRY_Z,
-        "exit_z": STOCK_EXIT_Z,
-        "short_ma_window": STOCK_SHORT_MA_WINDOW,
-        "long_ma_window": STOCK_LONG_MA_WINDOW,
-    }
+    return CONFIG["strategy"]["stock"].copy()
 
 
 def analyze_pair(name: str, prices: pd.DataFrame, y_ticker: str, x_ticker: str) -> PairResult:
@@ -514,7 +510,7 @@ def analyze_pair(name: str, prices: pd.DataFrame, y_ticker: str, x_ticker: str) 
     plot_backtest(backtest, pair_label)
     market_beta, market_alpha_daily = estimate_market_exposure(
         backtest["strategy_return"],
-        prices[MARKET_BENCHMARK],
+        prices[CONFIG["market_benchmark"]],
     )
 
     return PairResult(
@@ -556,8 +552,8 @@ def print_pair_result(result: PairResult) -> None:
     print(f"Total return:              {result.total_return: .2%}")
     print(f"Annualized Sharpe ratio:   {result.annualized_sharpe: .4f}")
     print(f"Maximum drawdown:          {result.max_drawdown: .2%}")
-    print(f"Market beta vs {MARKET_BENCHMARK}:        {result.market_beta: .4f}")
-    print(f"Daily alpha vs {MARKET_BENCHMARK}:        {result.market_alpha_daily: .4%}")
+    print(f"Market beta vs {CONFIG['market_benchmark']}:        {result.market_beta: .4f}")
+    print(f"Daily alpha vs {CONFIG['market_benchmark']}:        {result.market_alpha_daily: .4%}")
     print(f"Entry z-score:             {result.entry_z: .2f}")
     print(f"Exit z-score:              {result.exit_z: .2f}")
     print(f"Short/long MA windows:     {result.short_ma_window}/{result.long_ma_window}")
@@ -567,7 +563,7 @@ def print_pair_result(result: PairResult) -> None:
     print(f"Short entry signal days:   {result.short_entry_signals}")
     print(f"Number of position flips:  {result.number_of_trades}")
 
-    if result.coint_pvalue < P_VALUE_THRESHOLD:
+    if result.coint_pvalue < CONFIG["p_value_threshold"]:
         print("Interpretation: reject no-cointegration at the selected threshold.")
     else:
         print("Interpretation: do not reject no-cointegration at the selected threshold.")
@@ -579,37 +575,46 @@ def print_pair_result(result: PairResult) -> None:
 
 def main() -> None:
     """Run example screening and then analyze the two selected pairs."""
+    stock_candidates = CONFIG["candidates"]["stock"]
+    etf_candidates = CONFIG["candidates"]["etf"]
+    example_pairs = CONFIG["example_pairs"]
+
     all_symbols = sorted(
         set(
-            STOCK_CANDIDATES
-            + ETF_CANDIDATES
-            + [MARKET_BENCHMARK]
-            + [ticker for pair in EXAMPLE_PAIRS.values() for ticker in pair]
+            stock_candidates
+            + etf_candidates
+            + [CONFIG["market_benchmark"]]
+            + [ticker for pair in example_pairs.values() for ticker in pair]
         )
     )
 
     print("Downloading price data from Yahoo Finance...")
-    prices = download_prices(all_symbols, START_DATE, END_DATE, DATA_INTERVAL)
+    prices = download_prices(
+        all_symbols,
+        CONFIG["start_date"],
+        CONFIG["end_date"],
+        CONFIG["data_interval"],
+    )
     print(
-        f"Loaded {len(prices)} observations at interval={DATA_INTERVAL} "
+        f"Loaded {len(prices)} observations at interval={CONFIG['data_interval']} "
         f"for {len(prices.columns)} tickers."
     )
-    print(f"Trading frequency: {TRADING_FREQUENCY}")
+    print(f"Trading frequency: {CONFIG['trading_frequency']}")
 
     print("\nPreliminary stock screening:")
-    stock_prices = prices[[ticker for ticker in STOCK_CANDIDATES if ticker in prices.columns]]
+    stock_prices = prices[[ticker for ticker in stock_candidates if ticker in prices.columns]]
     stock_screen = find_candidate_pairs(stock_prices)
     print(stock_screen.head(10).to_string(index=False))
     plot_correlation_heatmap(stock_prices, "Stock candidates: daily return correlations")
 
     print("\nPreliminary ETF screening:")
-    etf_prices = prices[[ticker for ticker in ETF_CANDIDATES if ticker in prices.columns]]
+    etf_prices = prices[[ticker for ticker in etf_candidates if ticker in prices.columns]]
     etf_screen = find_candidate_pairs(etf_prices)
     print(etf_screen.head(10).to_string(index=False))
     plot_correlation_heatmap(etf_prices, "ETF candidates: daily return correlations")
 
     results = []
-    for pair_name, (y_ticker, x_ticker) in EXAMPLE_PAIRS.items():
+    for pair_name, (y_ticker, x_ticker) in example_pairs.items():
         result = analyze_pair(pair_name, prices, y_ticker, x_ticker)
         results.append(result)
         print_pair_result(result)
