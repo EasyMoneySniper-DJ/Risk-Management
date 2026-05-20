@@ -1,12 +1,13 @@
-# Cointegration and Pair Trading Backtest
+# Risk Management Homework Notebooks
 
-This project contains a Jupyter notebook for Assignment 1: screening candidate pairs, testing cointegration, and backtesting a ratio-based pair trading strategy.
+This folder contains the working notebooks for the risk management assignments.
 
-The main working file is:
+- `Risk_HW1.ipynb`: HW1 cointegration and pairs-trading backtest.
+- `Risk_HW2.ipynb`: HW2 ECM-Kalman Filter extension using the same selected pairs from HW1.
+- `Demandings.txt`: assignment requirements for HW1 and HW2.
+- `Assignment1_Tickers.docx`: ticker pool for HW1.
 
-- `assignment1_example.ipynb`
-
-The `.py` file is kept as a script version, but the notebook is the current source of work for this project.
+`assignment1_example.py` is an older script-style reference. The notebooks are the current working files.
 
 ## Environment
 
@@ -16,7 +17,7 @@ Use the existing conda environment:
 conda activate myenv
 ```
 
-The environment should include:
+Required packages:
 
 - `yfinance`
 - `pandas`
@@ -25,69 +26,148 @@ The environment should include:
 - `seaborn`
 - `statsmodels`
 
-## How To Run
+In Google Colab, run the optional install cell at the top of each notebook if needed.
 
-Open `assignment1_example.ipynb` and run the notebook from top to bottom.
+## HW1 Notebook
 
-The notebook sections are:
+Open and run:
 
-1. Basic imports
-2. Configuration
-3. Helper functions
-4. Price download
-5. Preliminary stock screening
-6. Preliminary ETF screening
-7. Stock pair analysis
-8. ETF pair analysis
-9. Summary table
+```text
+Risk_HW1.ipynb
+```
 
-## Configuration
+HW1 workflow:
 
-Most project settings live in the notebook's `CONFIG` dictionary.
+1. Configure dates, tickers, strategy parameters, and cache settings.
+2. Download or load Yahoo Finance adjusted close prices.
+3. Screen stock and ETF candidates using return correlation and cointegration.
+4. Backtest the selected stock pair.
+5. Backtest the selected ETF pair.
+6. Compare both results in the summary table.
 
-Important fields:
+The main configuration lives in the notebook's `CONFIG` dictionary:
 
 ```python
-CONFIG = {
-    "start_date": "2021-01-01",
-    "end_date": "2026-05-01",
-    "data_interval": "1d",
-    "trading_frequency": "daily",
-    "example_pairs": {
-        "stock_pair": ("AAPL", "WMT"),
-        "etf_pair": ("IVV", "VGT"),
-    },
+CONFIG["example_pairs"] = {
+    "stock_pair": ("AAPL", "WMT"),
+    "etf_pair": ("IVV", "VGT"),
 }
 ```
 
-To change the final pairs used in the backtest, update:
+Current selected pairs:
+
+- Stock pair: `AAPL / WMT`
+- ETF pair: `IVV / VGT`
+
+HW1 uses a KidQuant-style ratio mean-reversion strategy:
 
 ```python
-CONFIG["example_pairs"]["stock_pair"]
-CONFIG["example_pairs"]["etf_pair"]
+ratio = y_ticker_price / x_ticker_price
+ratio_zscore = (short_ma - long_ma) / rolling_std
 ```
 
-To tune the trading rules, update:
+Trading rules:
 
-```python
-CONFIG["strategy"]["stock"]
-CONFIG["strategy"]["etf"]
+- If `ratio_zscore < -entry_z`, go long the ratio.
+- If `ratio_zscore > entry_z`, go short the ratio.
+- If `abs(ratio_zscore) < exit_z`, close the position.
+
+For `AAPL / WMT`:
+
+- Long ratio means long `AAPL` and short `WMT`.
+- Short ratio means short `AAPL` and long `WMT`.
+
+HW1 reports:
+
+- Return correlation
+- OLS hedge ratio and intercept
+- Cointegration test statistic and p-value
+- Total return
+- Annualized Sharpe ratio
+- Maximum drawdown
+- Market beta and daily alpha versus `SPY`
+- Entry/exit thresholds
+- Number of entry signals and position flips
+
+## HW2 Notebook
+
+Open and run:
+
+```text
+Risk_HW2.ipynb
 ```
 
-For example:
+HW2 extends HW1, so its pair selection and core data settings should remain consistent with `Risk_HW1.ipynb`.
+
+Current HW2 pairs are synced to HW1:
 
 ```python
-CONFIG["strategy"]["etf"] = {
-    "entry_z": 1.5,
-    "exit_z": 0.75,
-    "short_ma_window": 5,
-    "long_ma_window": 20,
+CONFIG["pairs"] = {
+    "stock_pair": ("AAPL", "WMT"),
+    "etf_pair": ("IVV", "VGT"),
 }
 ```
+
+HW2 compares two hedge-ratio estimation methods:
+
+1. Static OLS hedge ratio baseline.
+2. ECM-Kalman Filter dynamic hedge ratio.
+
+The dynamic hedge relationship is:
+
+```text
+y_t = alpha_t + beta_t * x_t + error_t
+```
+
+The hidden Kalman state is:
+
+```text
+theta_t = [alpha_t, beta_t]
+```
+
+The ECM-Kalman Filter keeps the ECM adjustment-speed parameter `lambda_ecm` constant, so the system remains a standard linear Kalman Filter.
+
+HW2 reports, for both Static OLS and ECM-Kalman Filter:
+
+- Total return
+- Annualized Sharpe ratio
+- Maximum drawdown
+- Market beta versus `SPY`
+- Number of trades
+- Final alpha and beta
+- Cointegration p-value
+
+The final comparison table combines both pairs and both models.
+
+## Keeping HW1 And HW2 Consistent
+
+Because HW2 is an extension of HW1, update both notebooks if the selected pairs change.
+
+If you change this in `Risk_HW1.ipynb`:
+
+```python
+CONFIG["example_pairs"]
+```
+
+also update this in `Risk_HW2.ipynb`:
+
+```python
+CONFIG["pairs"]
+```
+
+The following settings should usually match between HW1 and HW2:
+
+- `start_date`
+- `end_date`
+- `data_interval`
+- `trading_frequency`
+- selected stock pair
+- selected ETF pair
+- `market_benchmark`
 
 ## Price Cache
 
-The notebook caches downloaded Yahoo Finance prices locally:
+`Risk_HW1.ipynb` caches Yahoo Finance prices locally:
 
 ```python
 "cache_dir": ".cache/yfinance",
@@ -95,81 +175,27 @@ The notebook caches downloaded Yahoo Finance prices locally:
 "refresh_price_cache": False,
 ```
 
-If the ticker list, start date, end date, and interval are unchanged, the notebook loads prices from cache instead of downloading again.
-
 To force a fresh download:
 
 ```python
 CONFIG["refresh_price_cache"] = True
 ```
 
-After refreshing, set it back to `False` so later parameter tuning uses the cached data.
+After refreshing, set it back to `False` for faster parameter tuning.
 
-## Trading Logic
+## Report Notes
 
-The workflow is:
+For HW1, emphasize:
 
-1. Download adjusted close prices.
-2. Screen candidate pairs using return correlation and Engle-Granger cointegration.
-3. Select final stock and ETF pairs in `CONFIG`.
-4. Compute the price ratio:
+- Economic rationale for each pair
+- Cointegration results
+- Trading rules
+- Backtest performance
+- Limitations
 
-```python
-ratio = y_ticker_price / x_ticker_price
-```
+For HW2, emphasize:
 
-5. Compute a KidQuant-style ratio z-score:
-
-```python
-ratio_zscore = (short_ma - long_ma) / rolling_std
-```
-
-6. Generate positions:
-
-- If `ratio_zscore < -entry_z`, go long the ratio.
-- If `ratio_zscore > entry_z`, go short the ratio.
-- If `abs(ratio_zscore) < exit_z`, close the position.
-
-For a pair like `AAPL/WMT`:
-
-- Long ratio means long `AAPL` and short `WMT`.
-- Short ratio means short `AAPL` and long `WMT`.
-
-## Screening Notes
-
-Return correlation is used as a preliminary signal, but the strategy should not choose pairs by correlation alone.
-
-A stronger pair trading candidate usually has:
-
-- Low cointegration p-value
-- Reasonable economic relationship
-- Clear ratio or spread mean reversion
-- Positive or stable backtest performance
-- Controlled drawdown
-- Reasonable number of trades
-
-## Backtest Outputs
-
-For each selected pair, the notebook reports:
-
-- Return correlation
-- OLS hedge ratio
-- Cointegration test statistic and p-value
-- Total return
-- Annualized Sharpe ratio
-- Maximum drawdown
-- Market beta and daily alpha versus the benchmark
-- Entry and exit z-score settings
-- Number of entry signals
-- Number of position flips
-
-The final summary table combines the stock pair and ETF pair results.
-
-## Current Selected Pairs
-
-Current notebook configuration:
-
-- Stock pair: `AAPL / WMT`
-- ETF pair: `IVV / VGT`
-
-These can be changed in the `CONFIG["example_pairs"]` section.
+- Why a dynamic hedge ratio may be useful
+- How alpha and beta evolve over time
+- Whether ECM-Kalman Filter improves total return, Sharpe ratio, drawdown, or market beta
+- Parameter sensitivity and limitations
